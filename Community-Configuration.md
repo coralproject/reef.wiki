@@ -1,8 +1,8 @@
-# Configuration Options
+# Community
 
 Coral starts with the assumption that no two communities are exactly alike.
 
-## Profile configuration
+## Profile
 
 * Real name vs Username vs anonymous
 * Single identity vs multiple identities
