@@ -1,6 +1,7 @@
 In order to setup Pillar to be managed by Puppet and Jenkins the following steps have to be taken:
 
 1) Create new VM, install git, puppet agent that talks to puppet server and docker
+
 2) Run puppet agent once to make initial provisioning of the startup script and environment variables for db connections, you will end up with 2 files in /opt/pillar :  env.cfg and pillar_upgrade.sh
 
 contents:  env.cfg    
