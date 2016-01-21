@@ -8,7 +8,7 @@ PILLAR_HOME=/opt/pillar
 MONGODB_URL=mongodb://x.x.x.x:27017/coral
 
 contents:  pillar_upgrade.sh  ( deploys initial docker setup)
-#!/usr/bin/env bash
+"#!/usr/bin/env bash
 set -e
 IMAGE="coralproject/pillar"
 CID=$(docker ps | grep $IMAGE | awk '{print $1}')
@@ -34,7 +34,7 @@ do
     else
         echo "$NAME up to date"
     fi
-done
+done"
 
 3) run initial docker command to start the container ( only required once) after that the process of deployment is managed by Jenkins CI   
 sudo docker run -d --name="pillar" --restart="always" --env-file /opt/pillar/env.cfg -p 8080:8080 coralproject/pillar
