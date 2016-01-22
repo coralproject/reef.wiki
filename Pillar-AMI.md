@@ -3,7 +3,7 @@ We support install of Pillar using Amazon Web Services AMI. The process involves
 If Launching from command line follow this format ( obtain latest amazon linux ami id first ) 
 
 aws ec2 run-instances --image-id ami-50b64527 --count 1 --instance-type t1.small --key-name p-keypair --security-groups p-master-group --user-data #!/bin/bash
-#cloud-config
+"#cloud-config
 #
 # install git and docker
 yum -y install git
@@ -43,7 +43,7 @@ do
     fi
 done
 
-docker run -d --name="pillar" --restart="always" --env-file /home/ec2-user/env.list -p 8080:8080 coralproject/pillar
+docker run -d --name="pillar" --restart="always" --env-file /home/ec2-user/env.list -p 8080:8080 coralproject/pillar"
 
 
 make sure you have aws cli tools installed on your machine first.
