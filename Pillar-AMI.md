@@ -2,27 +2,26 @@ We support install of Pillar using Amazon Web Services AMI. The process involves
 
 If Launching from command line follow this format ( obtain latest amazon linux ami id first ) 
 
-aws ec2 run-instances --image-id ami-50b64527 --count 1 --instance-type t1.small --key-name p-keypair --security-groups p-master-group --user-data #!/bin/bash
-"#cloud-config
-#
-# install git and docker
-yum -y install git
-yum -y install docker
-service docker start
-chkconfig docker on
-#
-# configure environment
-echo "PILLAR_HOME=/opt/pillar
-MONGODB_URL=mongodb://x.x.x.x:27017/db" >  /home/ec2-user/env.list
+    aws ec2 run-instances --image-id ami-50b64527 --count 1 --instance-type t1.small --key-name p-keypair --security-  groups p-master-group --user-data 
 
-#!/usr/bin/env bash
-set -e
-IMAGE="coralproject/pillar"
-CID=$(docker ps | grep $IMAGE | awk '{print $1}')
-docker pull $IMAGE:latest
+    #!/bin/bash
+    #cloud-config
+    # install git and docker
+    yum -y install git
+    yum -y install docker
+    service docker start
+    chkconfig docker on
+    # configure environment
+    echo "PILLAR_HOME=/opt/pillar
+    MONGODB_URL=mongodb://x.x.x.x:27017/db" >  /home/ec2-user/env.list
+    #!/usr/bin/env bash
+    set -e
+    IMAGE="coralproject/pillar"
+    CID=$(docker ps | grep $IMAGE | awk '{print $1}')
+    docker pull $IMAGE:latest
 
-for im in $CID
-do
+    for im in $CID
+    do
     LATEST=`docker inspect --format "{{.Id}}" $IMAGE`
     RUNNING=`docker inspect --format "{{.Image}}" $im`
     NAME=`docker inspect --format '{{.Name}}' $im | sed "s/\///g"`
@@ -41,9 +40,10 @@ do
     else
         echo "$NAME up to date"
     fi
-done
+    done
 
-docker run -d --name="pillar" --restart="always" --env-file /home/ec2-user/env.list -p 8080:8080 coralproject/pillar"
+     docker run -d --name="pillar" --restart="always" --env-file /home/ec2-user/env.list -p 8080:8080 coralproject/pillar
+
 
 
 make sure you have aws cli tools installed on your machine first.
