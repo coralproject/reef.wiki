@@ -1,5 +1,13 @@
 We are using Jenkins CI to create builds from github repos or from Docker Hub and deploy them on automated basis.
 
+Basic Workflow
+- Commit and push new code to your repo.
+- Jenkins waits for this commit, runs a full series of tests (customized by the developer)
+- If the tests and build are successful, the new code gets deployed. If it fails, the old code continues to run with no downtime related to the push.
+- Users can review the persistent build history maintained by Jenkins
+
+Jenkins is accessible via http://ec2-52-90-246-187.compute-1.amazonaws.com/ 
+
 - Xenia application is deployed currently using Jenkins and Github.
 - We have a Jenkins job that creates a build locally on CI server using GO version 1.5 and generate artifact from master repo that gets deployed by another job to each of the hosts. The job creates a web server that listens on port 4000 http://x.x.x.x:4000/1.0/query/comments_per_day
 - We have a Jenkins job that takes latest artifact from build job and deploys it using ssh keys to a specified host. We have a script that restarts the xenia application by killing its PID and starting xenia back up.
