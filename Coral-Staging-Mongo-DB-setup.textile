@@ -1,0 +1,315 @@
+
+The following document describes setup of NYT staging servers. It should be used along with the NYT staging diagram
+
+
+we have 2 identical staging servers that are t2.medium in size running on 10.0.1.x subnet ( internal VPC) and has 50 GB root drives ( server names :  coral-nyt-stage-001 and coral-nyt-stage-002)
+key called coral-admin was generated to setup these hosts
+Security group called CoralStaging was created and houses all NYT staging servers
+ 		
+
+mongo cluter was built as follows:
+    > coral-nyt-mongo-001 - main mongo db , t2.medium in size 50GB 
+    coral-nyt-mongo-002 - replicant  mongo db , t2.medium in size 50GB 
+    coral-nyt-mongo-003 - arbitrar  mongo ( orchestrator node not holding any dbs) , t2.small in size 50GB
+Below are actual steps taken on each of the mongo servers to install mongo db:
+   sudo yum -y install mongo-10gen-server mongodb-org-shell
+   sudo yum -y install sysstat
+   sudo mkdir /var/lib/mongo/data
+   sudo mkdir /var/lib/mongo/log
+   sudo mkdir /var/lib/mongo/journal
+   sudo chown mongod:mongod /var/lib/mongo/data
+   sudo chown mongod:mongod /var/lib/mongo/log
+   sudo chown mongod:mongod /var/lib/mongo/journal
+   sudo chkconfig mongod on
+   sudo /etc/init.d/mongod start
+
+Now we configure replication:
+ On coral-nyt-mongo-001 : 
+Add replSet to mongod.conf
+Add the following line to mongod.conf file. You can give any value here. I’ve given “nycreplica”, but it can be anything, as long as they are same on all the nodes.
+  # vi /etc/mongod.conf
+  replSet = nycreplica
+
+
+At this stage, you’ll notice that there is no replica set configuration. It will display “null” as shown below.
+  > use admin;
+  > rs.conf();
+null
+
+
+6. Setup KeyFile for Replication Auth on all MongoDB Nodes
+On all the mongodb nodes, create a keyfile with some random password. The main thing is that this password should be same across all mongodb nodes.
+# mkdir /root/data/mongodb/
+# vi /root/data/keyfile
+xxxx
+
+Add the following line to mongod.conf file on all the nodes
+# vi /etc/mongod.conf
+keyFile = /mongokeys/keyfile
+
+
+Setup appropriate permissions to the keyfile and restart the mongodb instance as shown below.
+chown mongod:mongod /root/data/keyfile
+chmod 700 /mongokeys/keyfile
+service mongod restart
+
+
+7. On mongodb1: Initiate the Replica Set
+Now, it is time to initiate the replica set as shown below using the rs.initiate() command.
+> use admin
+> rs.initiate();
+{
+  "info2" : "no configuration explicitly specified -- making one",
+  "me" : "coral-nyt-mongo-001:27017",
+  "info" : "Config now saved locally.  Should come online in about a minute.",
+  "ok" : 1
+}
+
+
+Right after the initiate, you’ll notice that the configuration is not null anymore. Also, you’ll notice that the mongodb prompt changed from “>” to “replicasetName:PRIMARY>” as shown below.
+> rs.config();
+{
+  "_id" : "prodRepl",
+  "version" : 1,
+  "members" : [
+     {
+       "_id" : 0,
+       "host" : "coral-nyt-mongo-001:27017"
+     }
+  ]
+}
+
+
+8. On coral-nyt-mongo-001:
+View Log and Replica Set Status
+At this stage, on coral-nyt-mongo-001, mongod.log will display something similar to the following:
+# tail /var/log/mongo/mongod.log
+Sat Feb 22 18:11:30.995 [conn2] ******
+Sat Feb 22 18:11:30.995 [conn2] replSet info saving a newer config version to local.system.replset
+Sat Feb 22 18:11:30.996 [conn2] replSet saveConfigLocally done
+Sat Feb 22 18:11:30.996 [conn2] replSet replSetInitiate config now saved locally.  Should come online in about a minute.
+Sat Feb 22 18:11:34.568 [rsStart] replSet I am coral-nyt-mongo-001:27017
+Sat Feb 22 18:11:34.569 [rsStart] replSet STARTUP2
+Sat Feb 22 18:11:35.570 [rsSync] replSet SECONDARY
+Sat Feb 22 18:11:35.570 [rsMgr] replSet info electSelf 0
+Sat Feb 22 18:11:36.570 [rsMgr] replSet PRIMARY
+...
+
+
+Also, the status will display the following, indicating that there is only one node added to the replica set so far.
+prodRepl:PRIMARY> rs.status();
+{
+"set" : "prodRepl",
+"date" : ISODate("2014-02-22T06:28:49Z"),
+"myState" : 1,
+"members" : [
+  {
+    "_id" : 0,
+    "name" : "coral-nyt-mongo-001:27017",
+    "health" : 1,
+    "state" : 1,
+    "stateStr" : "PRIMARY",
+    "uptime" : 645,
+    "optime" : Timestamp(1438853170, 1),
+    "optimeDate" : ISODate("2014-02-22T06:19:30Z"),
+    "self" : true
+  }
+],
+"ok" : 1
+}
+
+
+9. On coral-nyt-mongo-001:
+ Add the 2nd node
+On coral-nyt-mongo-001 server, add the 2nd node using rs.add command as shown below.
+prodRepl:PRIMARY> rs.add("mongodb2");
+{ "ok" : 1 }
+
+
+Afer you’ve added the node, you’ll notice that the rs.config command will show both the nodes as shown below.
+prodRepl:PRIMARY> rs.config();
+{
+  "_id" : "prodRepl",
+  "version" : 2,
+  "members" : [
+     {
+       "_id" : 0,
+       "host" : "coral-nyt-mongo-001:27017"
+     },
+     {
+       "_id" : 1,
+       "host" : "coral-nyt-mongo-002:27017"
+     }
+  ]
+}
+
+
+10. Sync started Between Nodes
+As shown from the rs.status() command, you’ll notice that the coral-nyt-mongo-002 node is in startup state, and it is performing the initial cloning of the database from coral-nyt-mongo-001 to coral-nyt-mongo-002.
+Depending on the size of the database on coral-nyt-mongo-001, this might take some time to complete.
+prodRepl:PRIMARY> rs.status();
+{
+  "set" : "prodRepl",
+  "date" : ISODate("2014-02-22T21:27:53Z"),
+  "myState" : 1,
+  "members" : [
+   {
+     "_id" : 0,
+     "name" : "coral-nyt-mongo-001:27017",
+     "health" : 1,
+     "state" : 1,
+     "stateStr" : "PRIMARY",
+     "uptime" : 225,
+     "optime" : Timestamp(1343239634, 1),
+     "optimeDate" : ISODate("2014-02-22T21:27:14Z"),
+     "self" : true
+   },
+   {
+     "_id" : 1,
+     "name" : "coral-nyt-mongo-002:27017",
+     "health" : 1,
+     "state" : 5,
+     "stateStr" : "STARTUP2",
+     "uptime" : 39,
+     "optime" : Timestamp(0, 0),
+     "optimeDate" : ISODate("1970-01-01T00:00:00Z"),
+     "lastHeartbeat" : ISODate("2014-02-22T21:27:52Z"),
+     "lastHeartbeatRecv" : ISODate("2014-02-22T21:27:52Z"),
+     "pingMs" : 2,
+     "lastHeartbeatMessage" : "initial sync cloning db: mongoprod"
+   }
+  ],
+  "ok" : 1
+}
+
+
+Once the sync is completed, the state on the mongodb1 will change to “SECONDARY” and you’ll see the last heartbeat message indicating that the data is all synced and ready to go.
+prodRepl:PRIMARY> rs.status();
+{
+  "set" : "prodRepl",
+  "date" : ISODate("2014-02-22T22:03:21Z"),
+  "myState" : 1,
+  "members" : [
+    {
+      "_id" : 0,
+      "name" : "coral-nyt-mongo-001:27017",
+      "health" : 1,
+      "state" : 1,
+      "stateStr" : "PRIMARY",
+      "uptime" : 2353,
+      "optime" : Timestamp(1394309634, 1),
+      "optimeDate" : ISODate("2014-02-22T21:27:14Z"),
+      "self" : true
+    },
+    {
+      "_id" : 1,
+      "name" : "coral-nyt-mongo-002:27017",
+      "health" : 1,
+      "state" : 2,
+      "stateStr" : "SECONDARY",
+      "uptime" : 2167,
+      "optime" : Timestamp(1394309634, 1),
+      "optimeDate" : ISODate("2014-02-22T21:27:14Z"),
+      "lastHeartbeat" : ISODate("2014-02-22T22:03:21Z"),
+      "lastHeartbeatRecv" : ISODate("2014-02-22T22:03:20Z"),
+      "pingMs" : 0,
+      "syncingTo" : "mongodb1:27017"
+    }
+],
+"ok" : 1
+}
+
+
+Note: If you login to mongodb2 node, and execute the above command, you’ll see the exact same message, as both the nodes are now part of the same replica set.
+11. On coral-nyt-mongo-003:
+ Start the mongod instance
+The arbiter node doesn’t need to be as powerful as the coral-nyt-mongo-001 and coral-nyt-mongo-002 nodes. You can pick some existing server that is running some other production application, and run arbiter on it, as it doesn’t consume lot of resources.
+Create an empty directory for the mongod instance dbpath. As we explained earlier, this directory will not contain any data from coral-nyt-mongo-001 or coral-nyt-mongo-002 server. This is needed just to start the mongodb instance on the arbiter node.
+The key thing is that specify the replica set name using –replSet as shown below. If you like to change the default mongodb port, you can use –port option as shown below. Run this in the background.
+mkdir /var/lib/mongo/data
+
+nohup mongod --port 30000 --dbpath /var/lib/mongo/data --replSet nycreplica &
+
+
+12. On coral-nyt-mongo-001:
+ Add coral-nyt-mongo-003 node
+Now on the coral-nyt-mongo-001 primary node, add this arbiter node using rs.addArb command as shown below.
+prodRepl:PRIMARY> rs.addArb("coral-nyt-mongo-003:30000");
+{ "ok" : 1 }
+
+
+Now if you view the configuration using rs.config command, you’ll see all three nodes.
+prodRepl:PRIMARY> rs.config();
+{
+  "_id" : "prodRepl",
+  "version" : 3,
+  "members" : [
+    {
+      "_id" : 0,
+      "host" : "coral-nyt-mongo-001:27017"
+    },
+    {
+      "_id" : 1,
+      "host" : "coral-nyt-mongo-002:27017"
+    },
+    {
+      "_id" : 2,
+      "host" : "coral-nyt-mongo-003:30000",
+      "arbiterOnly" : true
+    }
+  ]
+}
+
+
+13. Verify Final Replication Status
+Execute the rs.status() command which will show the current status of all the three nodes. In this case, everything looks good and functional.
+As indicated by the “stateStr”, we now have a Primary, Secondary and an Arbiter. This is the minimum configuration required to get an working mongodb replica set.
+Please note that you can execute rs.config() and rs.status() command on any one of the three nodes, which will display the same results.
+prodRepl:PRIMARY> rs.status();
+{
+  "set" : "prodRepl",
+  "date" : ISODate("2014-02-22T22:59:15Z"),
+  "myState" : 1,
+  "members" : [
+     {
+       "_id" : 0,
+       "name" : "coral-nyt-mongo-001:27017",
+       "health" : 1,
+       "state" : 1,
+       "stateStr" : "PRIMARY",
+       "uptime" : 5707,
+       "optime" : Timestamp(1343042482, 1),
+       "optimeDate" : ISODate("2014-02-22T22:14:42Z"),
+       "self" : true
+     },
+     {
+       "_id" : 1,
+       "name" : "coral-nyt-mongo-002:27017",
+       "health" : 1,
+       "state" : 2,
+       "stateStr" : "SECONDARY",
+       "uptime" : 5521,
+       "optime" : Timestamp(1343042482, 1),
+       "optimeDate" : ISODate("2014-02-22T22:14:42Z"),
+       "lastHeartbeat" : ISODate("2014-02-22T22:59:14Z"),
+       "lastHeartbeatRecv" : ISODate("2014-02-22T22:59:13Z"),
+       "pingMs" : 0,
+       "syncingTo" : "coral-nyt-mongo-001:27017"
+     },
+     {
+       "_id" : 2,
+       "name" : "coral-nyt-mongo-003:30000",
+       "health" : 1,
+       "state" : 7,
+       "stateStr" : "ARBITER",
+       "uptime" : 39,
+       "lastHeartbeat" : ISODate("2014-02-22T22:59:14Z"),
+       "lastHeartbeatRecv" : ISODate("2014-02-22T22:59:15Z"),
+       "pingMs" : 0
+     }
+  ],
+  "ok" : 1
+}
+
+
+
