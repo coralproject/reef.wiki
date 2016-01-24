@@ -1,0 +1,12 @@
+This document describes the process of creating and deploying new server to be used in Coral environment
+
+- Deploy new server using latest AMI available from AWS
+- bootstrap new server with Puppet client rpm -ivh https://yum.puppetlabs.com/puppetlabs-release-pc1-el-6.noarch.rpm
+- initialize Puppet client - run /opt/puppetlabs/bin/puppet agent -t
+- Puppet will make sure we have correct users and config files setup for each class of servers we have : web middle tier and database servers
+- Once puppet server have configuration for this node it will be configured with valid application config files, for example stage.cfg for xenia or dev.cfg
+- Jenkins CI can also deploy Puppet client as a deploy job, initializing correct class of servers to be used by applications
+- Jenkins CI server has a job to build new application and deploy it to correct class of servers ( web middle tier and database)
+- Jenkins build job for xenia does the following: 
+check out code from github, set correct parameters, and do a build on Jenkins, creating an artifact that then gets deployed to a server. cfg files for each environment get pushed by Puppet and sourced
+Jenkins can run tests on the build to make sure it is built correctly. 
