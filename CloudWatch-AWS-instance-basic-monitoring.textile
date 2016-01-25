@@ -1,0 +1,16 @@
+In order to monitor basic server use parameters like cpu, memory and disk usage we utilize Amazon Cloudwatch and send an email alert to admin team if an alarm is raised.
+
+The setup of cloudwatch:
+
+- install cloudwatch scripts on the target system
+- sudo yum install perl-DateTime perl-Sys-Syslog perl-LWP-Protocol-https
+- wget http://aws-cloudwatch.s3.amazonaws.com/downloads/CloudWatchMonitoringScripts-1.2.1.zip
+- unzip CloudWatchMonitoringScripts-1.2.1.zip
+- rm CloudWatchMonitoringScripts-1.2.1.zip
+- cd aws-scripts-mon
+- add aws credentials:  vi awscreds.template  
+  AWSAccessKeyId=AKIAXXXXXXXX
+  AWSSecretKey=XXXXXXXXXXXX
+- setup a cron Job:
+  */5 * * * * /home/ec2-user/aws-scripts-mon/mon-put-instance-data.pl --swap-util --mem-util --mem-used --mem-avail --swap-util --swap-used --disk-space-used --disk-space-avail --memory-units=gigabytes --disk-space-units=gigabytes --disk-space-util --disk-path=/ --aws-credential-file=/home/ec2-user/aws-scripts-mon/awscreds.template
+- go to AWS console and setup alarms for each of the metrics gathered
