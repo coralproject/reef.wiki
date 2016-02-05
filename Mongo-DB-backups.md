@@ -1,11 +1,11 @@
 We have a master Mongo node that replicates to 2 secondary read replicas. In addition we backup to AWS S3 bucket on daily basis as a nightly cron job.We keep backups on S3 for 90 days.
 
-The script is below:
+The script that runs on Secondary 003 replica server is below:
 
 
     #!/bin/bash
 
-    #Force file syncronization and lock writes
+    #Force file synchronization and lock writes
     mongo admin -u xxxx -p xxxxx --eval "printjson(db.fsyncLock())"
 
     MONGODUMP_PATH="/usr/bin/mongodump"
