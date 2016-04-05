@@ -15,3 +15,212 @@ Jenkins is accessible via http://ec2-52-90-246-187.compute-1.amazonaws.com/
 
 - Pillar application is deployed via integration between dockerhub and github. We have authorized service hook integration initiated from docker hub looking at changes in https://github.com/coralproject/pillar/server/Dockerfile When we see changes in dockerfile we automatically redeploy app on the host that houses pillar app.
 - We also have Jenkins looking at updates to master branch of https://github.com/coralproject/pillar/ and if found we trigger docker deploy automatically on staging
+
+
+
+Installing Jenkins is fairly simple - we'll have apt-get do all of the heavy lifting. The only catch is that we need to add a new apt repository before starting the install:
+
+sudo wget -q -O - http://pkg.jenkins-ci.org/debian/jenkins-ci.org.key | sudo apt-key add -
+sudo sh -c 'echo deb http://pkg.jenkins-ci.org/debian binary/ > /etc/apt/sources.list.d/jenkins.list'
+sudo apt-get update
+
+Now we can install Jenkins:
+sudo apt-get install jenkins
+
+Once complete, Jenkins will be running and available on port 8080. Navigate your browser to the jenkins-box IP address at port 8080 and you'll see the Jenkins landing page.
+
+
+Click the Manage Jenkins link, and then the Manage Plugins link. 
+Switch to the Available tab, and search for the GitHub Plugin. We will need GitHub plugin to integrate Jenkins with GitHub and be able to pull repo code. Click the Install checkbox, and then the Download now and install after restart button.
+
+
+This will initiate the install sequence. The GitHub plugin has several dependencies, so multiple plugins will be installed. At the bottom of the page, check the Restart Jenkins when installation is complete and no jobs are running - this will prompt Jenkins to restart once the installations are complete.
+
+We will also install few others as described below:
+
+Artifact Deployer Plug-in - https://wiki.jenkins-ci.org/display/JENKINS/ArtifactDeployer+Plugin
+
+CloudBees Docker Build and Publish plugin - https://wiki.jenkins-ci.org/display/JENKINS/CloudBees+Docker+Build+and+Publish+plugin
+
+CloudBees Docker Custom Build Environment Plugin - https://wiki.jenkins-ci.org/display/JENKINS/CloudBees+Docker+Custom+Build+Environment+Plugin
+
+CloudBees Docker Hub/Registry Notification - https://wiki.jenkins-ci.org/display/JENKINS/CloudBees+Docker+Hub+Notification
+
+
+
+Once Jenkins has restarted, it's time to add our project.
+Click the New Item button. Use "hello-jenkins" for the item name, select Build a free-style software project, and click the button labeled OK.
+
+
+Once the project is setup, you'll find yourself on the project's settings page. Add our project's GitHub URL to the GitHub project box:
+
+1
+https://github.com/<you>/hello-jenkins
+Next, select the Git option under Source Code Management. In the newly appeared fields, add the URL to our GitHub project repo to the Repository URL field:
+
+1
+https://github.com/<you>/hello-jenkins.git
+Scroll a little further down and click the box to enable Build when a change is pushed to GitHub. With this option checked, our project will build every time we push to our GitHub repo. Of course, we need Jenkins to know what to do when it runs a build. Click the Add build step drop-down, and select Execute shell. This will make a Command dialogue available, and what we put in this dialogue will be run when a build initiates. Add the following to it:
+
+1
+2
+npm install
+./script/test
+Our build consists of two steps. First, it installs our app dependencies. Then it executes ./script/test to run our tests.
+
+
+Click "Save".
+
+To finish setting up the integration, head over to the GitHub repo, and click Settings. Click the Webhooks & Services tab, and then the Add service drop-down. Select the Jenkins (GitHub plugin) service.
+
+
+Add the following as the Jenkins hook url:
+
+1
+http://JENKINS.SERVER.IP.ADDRESS:8080/github-webhook/
+Click Add service. Our project is now ready for its first continuous integration test!
+
+Let's give it something to test. Open up app.js locally and change this line:
+
+1
+res.send('hello world');
+...to this:
+
+1
+res.send('hello jenkins');
+Save the change and commit it:
+
+1
+2
+git add .
+git commit -m 'Switch to hello jenkins'
+Now keep your eye on Jenkins while you push your changes to GitHub:
+
+1
+git push origin master
+After a second or two, you should see that a new job has been initiated for our hello-jenkins project in Jenkins - our continuous integration works!
+
+
+The Continuous Integration Flow
+But...the job fails! Why?
+
+Well, remember that our test is expecting the root call to return "hello world", but we've changed it to "hello jenkins". So let's change the expectations of our test. Swap this line:
+
+1
+request(app).get('/').expect('hello world', done);
+...with this line:
+
+1
+request(app).get('/').expect('hello jenkins', done);
+Save, commit, and push again:
+
+1
+2
+3
+git add .
+git commit -m 'Switch test to hello jenkins'
+git push origin master
+Watch Jenkins - once again, you'll see a build is automatically started, and this time, it succeeds!
+
+This is the flow of continuous integration. The test server is continually testing any new code you push so you are quickly informed of any failing tests.
+
+Get It Deployed
+Alright, so we're automatically testing our changes, but what about deploying those changes? No problem!
+
+If you've been watching closely, you've no doubt noticed that something is missing from our project so far. In the project structure at the beginning of the tutorial, there exists a script/deploy file, but we have yet to make any such file. Well, now we will!
+
+The Key to Authentication
+But first, let's discuss how the deployment will work. Our script (run by Jenkin's build step) will login to the app server via SSH, navigate to our app folder, update the app, and then restart the server. Before writing our deploy script, we need to handle how our Jenkins server will SSH into our app server.
+
+So far, we've accessed our servers by manually entering passwords, but this approach won't work for automated scripts. Instead, we'll create an SSH key that the Jenkins server will use to authenticate itself with the app server.
+
+When Jenkins installs, it creates a new user called jenkins. Jenkins executes all commands with this user, so we need to generate our key with the jenkins user so that it has the appropriate access to it.
+
+While logged in as admin on the jenkins-box, execute the following:
+
+1
+sudo su
+Provide your admin password, and it'll switch you to the root user. Then execute:
+
+1
+su jenkins
+Now you are acting as the jenkins user. Generate an SSH key:
+
+1
+ssh-keygen -t rsa
+Save the file in the default location (/var/lib/jenkins/.ssh/id_rsa), and make sure to not use a passphrase (otherwise SSH access will require a password and won't work when automated).
+
+Next, we need to copy the public key that was created. Run this:
+
+1
+cat ~/.ssh/id_rsa.pub
+...and copy the output. It should be a long string starting with "ssh-rsa" and ending with "jenkins@jenkins-box".
+
+Log out of jenkins-box and log back into our app server  (hello-jenkins) as the app user. We need to create a file named authorized_keys in our app user's.ssh folder:
+
+1
+2
+mkdir ~/.ssh
+nano ~/.ssh/authorized_keys
+Paste the public key you copied, and then Ctrl-X/Y/Enter to save and exit. In order for this file to properly work, it needs to have strict permissions set on it:
+
+1
+2
+chmod 700 ~/.ssh
+chmod 600 ~/.ssh/*
+Head back to the jenkins box, switch to the jenkins user, and verify that you can login to our app server without entering a password:
+
+1
+ssh app@APP.SERVER.IP.ADDRESS
+You should successfully login to the app server without having to enter the password. With that established, we can now turn to deployment.
+
+
+Advertisement
+Ship It Automatically
+Create a file in the script folder named deploy (notice there is no extension). Add the following to script/deploy:
+
+1
+2
+3
+4
+5
+6
+7
+8
+9
+#!/bin/sh
+ 
+ssh app@APP.SERVER.IP.ADDRESS <<EOF
+  cd ~/hello-jenkins
+  git pull
+  npm install --production
+  forever restartall
+  exit
+EOF
+Let's walk through this:
+
+First, we log into the app server as the app user.
+Then we navigate into our app folder and update to the latest version from GitHub.
+After that, we install our dependencies.
+Finally, once our app code is updated, we restart our server with forever restartall.
+Make our new script file executable:
+
+1
+chmod +x script/deploy
+Add this new file and commit it:
+
+1
+2
+git add .
+git commit -m 'Add deploy script'
+But let's not push quite yet. First, head back over to our project configuration in Jenkins, and scroll down to the build command. Add this new line at the end of it:
+
+1
+./script/deploy
+
+Save the Jenkins project.
+
+Now go ahead and push to GitHub, and watch as Jenkins automatically builds. Once the build is done (it should succeed), navigate your browser to our app server's IP. Presto! Our exciting "hello world" has been replaced with an exhilarating "hello jenkins"!
+
+
+Our app is now being continuously deployed!
