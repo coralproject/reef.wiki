@@ -46,6 +46,38 @@ CloudBees Docker Custom Build Environment Plugin - https://wiki.jenkins-ci.org/d
 
 CloudBees Docker Hub/Registry Notification - https://wiki.jenkins-ci.org/display/JENKINS/CloudBees+Docker+Hub+Notification
 
+docker-build-step - https://wiki.jenkins-ci.org/display/JENKINS/Docker+build+step+plugin
+
+Go Plugin - https://wiki.jenkins-ci.org/display/JENKINS/Go+Plugin
+
+Publish Over SSH - http://wiki.jenkins-ci.org/display/JENKINS/Publish+Over+SSH+Plugin
+
+S3 publisher plugin - https://wiki.jenkins-ci.org/display/JENKINS/S3+Plugin
+
+Slack Notification Plugin - http://wiki.jenkins-ci.org/display/JENKINS/Slack+Plugin
+
+SSH Slaves plugin - http://wiki.jenkins-ci.org/display/JENKINS/SSH+Slaves+plugin
+
+SSH2 Easy Plugin - https://wiki.jenkins-ci.org/display/JENKINS/SSH2Easy+Plugin
+
+
+Next we go to Jenkins, manage jenkins, configure system:
+
+Here we configure global settings for Jenkins, like setting go environment: 
+
+	
+Global properties
+Environment variables	
+ 	List of key-value pairs	
+ 	name	
+GO15VENDOREXPERIMENT
+ 	value	
+         1
+
+
+ 		
+
+
 
 
 Once Jenkins has restarted, it's time to add our project.
