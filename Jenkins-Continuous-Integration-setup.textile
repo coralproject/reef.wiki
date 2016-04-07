@@ -76,29 +76,103 @@ GO15VENDOREXPERIMENT
 
 
  		
+This is also where you can add hosts that are to be managed by Jenkins, in the form of:
+
+	
+SSH Server:
+Name: <hostname>
+Hostname: <ip address> 
+Username: <username>
+
+If you click on Advanced button you can add ssh key to be used to access each of the hosts to be deployed to.
+
+You can now click Jenkins button on top left corner and select Credentials icon to add SSH credentials used to access GitHub, DockerHub and Jenkins server itself. We suggest you backup up these keys in a safe place outside of Jenkins server.
 
 
-
-
-Once Jenkins has restarted, it's time to add our project.
-Click the New Item button. Use "hello-jenkins" for the item name, select Build a free-style software project, and click the button labeled OK.
+Now it's time to add our project.
+Click the New Item button. Use "Xenia" for the item name, select Build a free-style software project, and click the button labeled OK.
 
 
 Once the project is setup, you'll find yourself on the project's settings page. Add our project's GitHub URL to the GitHub project box:
 
-1
-https://github.com/<you>/hello-jenkins
+https://github.com/coralproject/xenia.git/
 Next, select the Git option under Source Code Management. In the newly appeared fields, add the URL to our GitHub project repo to the Repository URL field:
 
-1
-https://github.com/<you>/hello-jenkins.git
-Scroll a little further down and click the box to enable Build when a change is pushed to GitHub. With this option checked, our project will build every time we push to our GitHub repo. Of course, we need Jenkins to know what to do when it runs a build. Click the Add build step drop-down, and select Execute shell. This will make a Command dialogue available, and what we put in this dialogue will be run when a build initiates. Add the following to it:
+https://github.com/coralproject/xenia.git/
+Scroll a little further down and click the box to enable Build when a change is pushed to GitHub. With this option checked, our project will build every time we push to our GitHub repo. Of course, we need Jenkins to know what to do when it runs a build. You can specify the branch of github repo to be deployed, in our case it is master.  */master Click the Add build step drop-down, and select Execute shell. This will make a Command dialogue available, and what we put in this dialogue will be run when a build initiates. Add the following to it:
 
-1
-2
-npm install
-./script/test
-Our build consists of two steps. First, it installs our app dependencies. Then it executes ./script/test to run our tests.
+For additional behaviors we define Local subdirectory for repo to be :  src/github.com/coralproject/xenia
+
+Select Poll SCM 
+
+Schedule :  */10 * * * *
+
+Click Setup Go Programming Language programming tools :  Go Version  V 1.5.2
+
+Under Build:
+
+"This is the step where we set environmental connection string for xenia app to connect to Mongo database"
+Execute shell:
+
+set -e
+export XENIA_MONGO_HOST=xxxxx:27017
+export XENIA_MONGO_USER=xxxxx
+export XENIA_MONGO_AUTHDB=xxxx
+export XENIA_MONGO_DB=xxxx
+export XENIA_MONGO_PASS=xxxxx
+export XENIA_AUTH=off
+export XENIA_LOGGING_LEVEL=2
+export XENIA_HOST=:4000
+
+
+"The part below is where we run our GO tests"
+
+export GOPATH=${WORKSPACE}
+GOLINT="${WORKSPACE}/bin/golint"
+go get -u github.com/golang/lint/golint
+cd "$GOPATH/src/github.com/coralproject/xenia/pkg"
+go test ./...
+go vet ./...
+"${GOLINT}" ./...
+cd "$GOPATH/src/github.com/coralproject/xenia/cmd"
+go test ./...
+go vet ./...
+"${GOLINT}" ./...
+
+
+
+another Execute shell after it:
+"This is the step where we archive old builds"
+
+
+set -e
+
+export GOPATH=${WORKSPACE}
+cd "$GOPATH/src/github.com/coralproject/xenia/cmd/xeniad"
+BuildDate=`date +"%Y-%m-%d"`
+GIT_VER=`git describe --always --dirty --tags`
+go build -ldflags "-X main.GitVersion=${GIT_VER} -X main.GitRevision=${GIT_COMMIT} -X main.BuildDate=${BuildDate}"
+
+tar -C "$GOPATH/src/github.com/coralproject/xenia/cmd/xeniad/static" -cf static.tar .
+
+
+
+Now Add post build step:
+
+Archive the artifacts:Files to archive:  src/github.com/coralproject/xenia/cmd/xeniad/xeniad, src/github.com/coralproject/xenia/cmd/xeniad/static.tar
+
+After that we send email notification settings for recipients who want to be notified when build successes / fails
+
+
+And we add Build other projects step to trigger deploy of Xenia to a desired host via hostname specified in system settings in prior step ( host to deploy app to )
+
+Project to build : build stage machine
+select trigger only if build is successful
+
+
+we also add slack notification as last part of the build, we include commit detail and raise alarm if built tests fail.
+
+
 
 
 Click "Save".
@@ -108,58 +182,14 @@ To finish setting up the integration, head over to the GitHub repo, and click Se
 
 Add the following as the Jenkins hook url:
 
-1
+
 http://JENKINS.SERVER.IP.ADDRESS:8080/github-webhook/
 Click Add service. Our project is now ready for its first continuous integration test!
-
-Let's give it something to test. Open up app.js locally and change this line:
-
-1
-res.send('hello world');
-...to this:
-
-1
-res.send('hello jenkins');
-Save the change and commit it:
-
-1
-2
-git add .
-git commit -m 'Switch to hello jenkins'
-Now keep your eye on Jenkins while you push your changes to GitHub:
-
-1
-git push origin master
-After a second or two, you should see that a new job has been initiated for our hello-jenkins project in Jenkins - our continuous integration works!
-
-
-The Continuous Integration Flow
-But...the job fails! Why?
-
-Well, remember that our test is expecting the root call to return "hello world", but we've changed it to "hello jenkins". So let's change the expectations of our test. Swap this line:
-
-1
-request(app).get('/').expect('hello world', done);
-...with this line:
-
-1
-request(app).get('/').expect('hello jenkins', done);
-Save, commit, and push again:
-
-1
-2
-3
-git add .
-git commit -m 'Switch test to hello jenkins'
-git push origin master
-Watch Jenkins - once again, you'll see a build is automatically started, and this time, it succeeds!
-
-This is the flow of continuous integration. The test server is continually testing any new code you push so you are quickly informed of any failing tests.
 
 Get It Deployed
 Alright, so we're automatically testing our changes, but what about deploying those changes? No problem!
 
-If you've been watching closely, you've no doubt noticed that something is missing from our project so far. In the project structure at the beginning of the tutorial, there exists a script/deploy file, but we have yet to make any such file. Well, now we will!
+If you've been watching closely, you've no doubt noticed that something is missing from our project so far. In the project structure at the beginning of the tutorial, there exists a deploy file, but we have yet to make any such file. Well, now we will!
 
 The Key to Authentication
 But first, let's discuss how the deployment will work. Our script (run by Jenkin's build step) will login to the app server via SSH, navigate to our app folder, update the app, and then restart the server. Before writing our deploy script, we need to handle how our Jenkins server will SSH into our app server.
