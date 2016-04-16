@@ -1,4 +1,4 @@
-    #!/usr/bin/env bash
+`#!/usr/bin/env bash
 set -e
 IMAGE="coralproject/pillar"
 CID=$(docker ps | grep $IMAGE | awk '{print $1}')
@@ -24,4 +24,4 @@ do
     else
         echo "$NAME up to date"
     fi
-done    
+done`
