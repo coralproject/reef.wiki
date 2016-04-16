@@ -1,11 +1,11 @@
-`#!/usr/bin/env bash
-set -e
-IMAGE="coralproject/pillar"
-CID=$(docker ps | grep $IMAGE | awk '{print $1}')
-docker pull $IMAGE:latest
+    #!/usr/bin/env bash
+    set -e
+    IMAGE="coralproject/pillar"
+    CID=$(docker ps | grep $IMAGE | awk '{print $1}')
+    docker pull $IMAGE:latest
 
-for im in $CID
-do
+    for im in $CID
+    do
     LATEST=`docker inspect --format "{{.Id}}" $IMAGE`
     RUNNING=`docker inspect --format "{{.Image}}" $im`
     NAME=`docker inspect --format '{{.Name}}' $im | sed "s/\///g"`
@@ -23,5 +23,5 @@ do
 	  $IMAGE
     else
         echo "$NAME up to date"
-    fi
-done`
+    fi 
+    done
