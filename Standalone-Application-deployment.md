@@ -4,21 +4,21 @@ I am using docker compose and DockerHub to achieve this. DockerHub automatically
 
 All that i have to do is call on these repos from a yaml file, below is a sample compose.yml file that I created:
 
-pillarapp:
-     environment:
+    pillarapp:
+    environment:
              - PILLAR_HOME=/opt/pillar
              - PILLAR_ADDRESS=:8080
              - MONGODB_URL=mongodb://xxxx:xxxx@xxxx:27017/databasename
-     image: coralproject/pillar
-     ports:
+    image: coralproject/pillar
+    ports:
         - "8080:8080"
-atollapp:
+    atollapp:
      image: coralproject/atoll
      ports:
         - "8181:8181"
 
 
-xeniaapp:
+    xeniaapp:
      environment:
              - XENIA_MONGO_HOST=x.x.x.x:27017
              - XENIA_MONGO_USER=xxxxx
@@ -32,7 +32,7 @@ xeniaapp:
         - "4000:4000"
 
 
-cayapp:
+    cayapp:
      image: coralproject/cay
      ports:
         - "80:80"
