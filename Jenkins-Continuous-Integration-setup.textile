@@ -6,7 +6,6 @@ Basic Workflow
 - If the tests and build are successful, the new code gets deployed. If it fails, the old code continues to run with no downtime related to the push.
 - Users can review the persistent build history maintained by Jenkins
 
-Jenkins is accessible via http://ec2-52-90-246-187.compute-1.amazonaws.com/ 
 
 - Xenia application is deployed currently using Jenkins and Github.
 - We have a Jenkins job that creates a build locally on CI server using GO version 1.5 and generate artifact from master repo that gets deployed by another job to each of the hosts. The job creates a web server that listens on port 4000 http://x.x.x.x:4000/1.0/query/comments_per_day
