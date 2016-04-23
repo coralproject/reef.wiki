@@ -15,13 +15,13 @@ Below are actual steps taken on each of the mongo servers to install mongo db:
    @sudo yum -y install mongo-10gen-server mongodb-org-shell@
    @sudo yum -y install sysstat@
    @sudo mkdir /var/lib/mongo/data@
-   sudo mkdir /var/lib/mongo/log@
-   sudo mkdir /var/lib/mongo/journal
-   sudo chown mongod:mongod /var/lib/mongo/data
-   sudo chown mongod:mongod /var/lib/mongo/log
-   sudo chown mongod:mongod /var/lib/mongo/journal
-   sudo chkconfig mongod on
-   sudo /etc/init.d/mongod start@
+   @sudo mkdir /var/lib/mongo/log@
+   @sudo mkdir /var/lib/mongo/journal@
+   @sudo chown mongod:mongod /var/lib/mongo/data@
+   @sudo chown mongod:mongod /var/lib/mongo/log@
+   @sudo chown mongod:mongod /var/lib/mongo/journal@
+   @sudo chkconfig mongod on@
+   @sudo /etc/init.d/mongod start@
 
 Now we configure replication:
  On coral-nyt-mongo-001 : 
