@@ -12,10 +12,10 @@ mongo cluter was built as follows:
     coral-nyt-mongo-002 - replicant  mongo db , t2.medium in size 50GB 
     coral-nyt-mongo-003 - arbitrar  mongo ( orchestrator node not holding any dbs) , t2.small in size 50GB
 Below are actual steps taken on each of the mongo servers to install mongo db:
-   @sudo yum -y install mongo-10gen-server mongodb-org-shell
-   sudo yum -y install sysstat
-   sudo mkdir /var/lib/mongo/data
-   sudo mkdir /var/lib/mongo/log
+   @sudo yum -y install mongo-10gen-server mongodb-org-shell@
+   @sudo yum -y install sysstat@
+   @sudo mkdir /var/lib/mongo/data@
+   sudo mkdir /var/lib/mongo/log@
    sudo mkdir /var/lib/mongo/journal
    sudo chown mongod:mongod /var/lib/mongo/data
    sudo chown mongod:mongod /var/lib/mongo/log
